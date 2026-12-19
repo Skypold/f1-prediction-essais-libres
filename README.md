@@ -1,5 +1,7 @@
 # Prédire la qualif et la course F1 depuis les essais libres
 
+[![démo en ligne](https://img.shields.io/badge/démo-en%20ligne-e10600?style=flat-square)](https://skypold.github.io/f1-prediction-essais-libres/) ![MIT](https://img.shields.io/badge/licence-MIT-blue?style=flat-square) ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square&logo=python&logoColor=white) [![FastF1](https://img.shields.io/badge/data-FastF1-ff8000?style=flat-square)](https://github.com/theOehrly/Fast-F1) ![No build](https://img.shields.io/badge/HTML-single%20file%2C%20no%20build-555?style=flat-square)
+
 À partir des essais libres (FP1, FP2, FP3) d'un Grand Prix, ce projet prédit le classement de la qualification et de la course, puis mesure, GP après GP, si la prédiction était juste. Chaque prédiction est faite **comme si on était le vendredi soir** : seuls les essais du GP et les résultats des GP précédents sont utilisés.
 
 Le résultat est une page web autonome : courbe de précision sur la saison, tableau par GP, détail pilote par pilote, probabilités de victoire, podium, points et abandon.
@@ -73,3 +75,14 @@ Seules dépendances : `fastf1`, `pandas`, `numpy`.
 Paul-Émile Ducatel, ingénieur génie industriel. Projet personnel autour de la stratégie et de la performance en F1. Licence MIT.
 
 *Projet non officiel, sans lien avec la Formule 1, la FIA ou les écuries. Données : FastF1.*
+
+<!-- portfolio -->
+## Autres projets F1
+
+- [Pit Wall Strategy](https://github.com/Skypold/pit-wall-strategy) · Simulateur de stratégie de course calé sur la saison 2026
+- [Race Engineer](https://github.com/Skypold/f1-race-engineer) · Replay des séances 2026, arrêts aux stands, stratégie, analyste
+- [Braking Lab](https://github.com/Skypold/f1-braking-lab) · Freinage de deux pilotes comparé virage par virage
+- [Twin Garage](https://github.com/Skypold/f1-twin-garage) · Garage 3D d'un jumeau numérique F1 2026
+- [Ride Height vs Plank Wear](https://github.com/Skypold/f1-ride-height-plank) · Effet de sol, hauteur de caisse et usure du patin
+- [PU Thermal Efficiency](https://github.com/Skypold/f1-pu-thermal-efficiency) · Ce que vaut un point de rendement thermique
+- [Pit Wall Télémétrie](https://github.com/Skypold/pitwall-releases) · Télémétrie simracing AC EVO, F1 25, Forza Horizon 6
