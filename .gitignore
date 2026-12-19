@@ -1,0 +1,9 @@
+# Environnement et données régénérées par lancer.bat
+.venv/
+cache/
+data/
+output/
+__pycache__/
+*.pyc
+# Notes de travail locales
+CLAUDE.md
