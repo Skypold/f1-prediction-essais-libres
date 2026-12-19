@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prédiction F1 : essais libres → qualif et course</title>
+<style>
+:root{--bg:#f6f6f4;--surface-1:#fff;--text-primary:#191919;--text-secondary:#666;--grid:#e6e6e6;--border:#ddd;
+  --s-model:#257de0;--s-base:#f47230;--band:#f1f1ef;--good:#0a7d1f;--bad:#c0392b}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#111;--surface-1:#191919;--text-primary:#efefef;--text-secondary:#9c9c9c;--grid:#2c2c2c;--border:#333;--s-model:#338ced;--s-base:#e76624;--band:#232323;--good:#3fc15a;--bad:#eb6263}}
+:root[data-theme=dark]{--bg:#111;--surface-1:#191919;--text-primary:#efefef;--text-secondary:#9c9c9c;--grid:#2c2c2c;--border:#333;--s-model:#338ced;--s-base:#e76624;--band:#232323;--good:#3fc15a;--bad:#eb6263}
+*{box-sizing:border-box}body{margin:0;font:14px/1.5 system-ui,-apple-system,Segoe UI,sans-serif;background:var(--bg);color:var(--text-primary)}
+main{max-width:1100px;margin:0 auto;padding:24px 16px 64px}
+h1{font-size:22px;margin:0 0 4px}h2{font-size:16px;margin:32px 0 8px}.sub{color:var(--text-secondary);margin:0 0 20px}
+.card{background:var(--surface-1);border:1px solid var(--border);border-radius:10px;padding:16px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.tile h3{margin:0 0 6px;font-size:13px;color:var(--text-secondary);font-weight:600}
+.big{font-size:26px;font-weight:650}.small{font-size:12px;color:var(--text-secondary)}
+.up{color:var(--good)}.down{color:var(--bad)}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.seg{display:inline-flex;border:1px solid var(--border);border-radius:8px;overflow:hidden}
+.seg button{border:0;background:transparent;color:var(--text-primary);padding:6px 12px;cursor:pointer;font:inherit}
+.seg button.on{background:var(--text-primary);color:var(--surface-1)}
+select{font:inherit;padding:5px 8px;border-radius:8px;border:1px solid var(--border);background:var(--surface-1);color:var(--text-primary)}
+.legend{display:flex;gap:16px;font-size:13px;color:var(--text-secondary)}.legend i{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:6px}
+svg text{fill:var(--text-secondary);font-size:11px}
+#tip{position:fixed;pointer-events:none;background:var(--surface-1);border:1px solid var(--border);border-radius:8px;padding:8px 10px;font-size:12px;box-shadow:0 4px 14px rgba(0,0,0,.12);display:none;z-index:5}
+table{border-collapse:collapse;width:100%;font-size:13px}th,td{padding:5px 8px;border-bottom:1px solid var(--grid);text-align:right}
+th:first-child,td:first-child,th:nth-child(2),td:nth-child(2){text-align:left}th{color:var(--text-secondary);font-weight:600}
+.tag{font-size:11px;border:1px solid var(--border);border-radius:4px;padding:0 4px;color:var(--text-secondary)}
+.scroll{overflow-x:auto}.cols{display:grid;grid-template-columns:1fr 1fr;gap:16px}@media(max-width:800px){.cols{grid-template-columns:1fr}}
+ul{margin:6px 0;padding-left:20px}li{margin:3px 0}
+.theme{position:absolute;top:16px;right:16px}
+</style>
+</head>
+<body>
+<button class="theme seg" id="theme" style="padding:6px 10px;background:var(--surface-1);color:var(--text-primary)">◐ Thème</button>
+<main>
+<h1>Prédire la qualif et la course depuis les essais libres</h1>
+<p class="sub"><span id="season"></span>. Prédiction faite <b>avant</b> chaque GP avec seulement ses FP et les GP précédents (walk-forward), puis comparée au résultat réel.</p>
+
+<div class="tiles" id="tiles"></div>
+
+<h2>Précision GP par GP</h2>
+<div class="card">
+  <div class="bar">
+    <div class="seg" id="tgt"></div>
+    <div class="seg" id="met"></div>
+    <div class="legend"><span><i style="background:var(--s-model)"></i>Modèle</span><span><i style="background:var(--s-base)"></i>Baseline</span><span><i style="background:var(--band);height:10px"></i>Week-end sprint (FP1 seule)</span></div>
+  </div>
+  <div id="chart"></div>
+  <p class="small" id="metnote"></p>
+</div>
+
+<h2>Tableau des GP</h2>
+<div class="card scroll"><table id="gptable"></table></div>
+
+<h2>Détail d'un GP</h2>
+<div class="card">
+  <div class="bar"><select id="gpsel"></select><span class="small" id="gpinfo"></span></div>
+  <div class="scroll"><table id="drvtable"></table></div>
+</div>
+
+<h2>Probabilités : abandons, SC, victoire, podium, points</h2>
+<div class="card">
+  <p class="small" style="margin-top:0">Monte Carlo de 5 000 courses par GP : rang du modèle + aléa, abandons tirés selon la fiabilité passée de l'écurie, dispersion plus forte si SC ou drapeau rouge. Comparé à une version naïve (rang de la baseline, même taux d'abandon pour tous, pas de SC). Score de Brier : plus bas = mieux.</p>
+  <div class="scroll"><table id="ptable"></table></div>
+  <p class="small" id="scnote"></p>
+</div>
+
+<h2>Ce qui est mesuré, ce qui est supposé</h2>
+<div class="cols">
+<div class="card"><b>Mesuré (FastF1)</b><ul>
+<li>Temps au tour des FP, pneu, âge du pneu, drapeau (vert, jaune, SC, VSC, rouge).</li>
+<li>Résultats de qualif (Q1, Q2, Q3), grille, arrivée, statut d'abandon.</li>
+<li>Pluie pendant les séances.</li></ul></div>
+<div class="card"><b>Supposé ou calé</b><ul>
+<li>Écart entre gommes pour comparer les meilleurs tours : medium +0,6 %, dur +1,1 % vs tendre.</li>
+<li>Forme d'écurie : moyenne des GP passés, demi-vie de 3 GP.</li>
+<li>Poids des signaux : par défaut sur les 3 premiers GP, puis calés sur les seuls GP déjà courus.</li>
+<li>Effet essence en course : 0,06 s par tour d'essence restant (corrige le rythme course des GP passés).</li>
+<li>Charge d'essence en FP : inconnue, non corrigée.</li>
+<li>Abandons : taux de l'écurie rétréci vers le taux saison (8 départs fictifs), 8 % avant la 1re course.</li>
+<li>Aléa de course : gaussien sur le rang, écart-type mesuré sur les erreurs passées (avec / sans SC), multiplicateur calé sur les GP passés.</li></ul></div>
+</div>
+
+<h2>Limites</h2>
+<div class="card"><ul id="limits">
+<li><b>Charge d'essence en FP.</b> Inconnue : le long run en essais apporte peu au-delà du meilleur tour. C'est la limite principale du modèle.</li>
+<li><b>Tête de course.</b> Les premiers de la grille gardent l'ordre de la grille (nombre calé sur les GP passés) : en tête, la grille reste la meilleure information. Le modèle reclasse le milieu de peloton.</li>
+<li><b>Non modélisés.</b> Stratégie des stands, pénalités en course, météo changeante.</li>
+<li><b>SC.</b> La probabilité de SC vient de la fréquence de la saison en cours, sans historique par circuit : elle ne fait pas mieux que pile ou face.</li>
+<li><b>Week-ends sprint.</b> Seule la FP1 existe : moins de signal avant la qualif.</li>
+<li id="gaps"></li>
+<li><b>Petit échantillon.</b> Sur une saison, un écart de 0,1 à 0,2 position entre modèle et baseline reste dans le bruit.</li>
+</ul></div>
+<p class="small" style="margin-top:24px">Données : FastF1. Calculs : <code>lancer.bat</code> (ou <code>python run.py</code>).</p>
+</main>
+<div id="tip"></div>
+<script>
+const D=/*__DATA__*/null;
+const T={Q:"Qualif",R_fp:"Course (FP seules)",R_q:"Course (grille connue)"};
+const M={mae:{l:"Écart moyen (positions)",low:true,f:v=>v.toFixed(2)},spearman:{l:"Corrélation de rang",low:false,f:v=>v.toFixed(2)},
+ top10:{l:"Top 10 justes (sur 10)",low:false,f:v=>v.toFixed(0)},top3:{l:"Top 3 justes (sur 3)",low:false,f:v=>v.toFixed(0)}};
+let tgt="Q",met="mae";
+const ev=Object.fromEntries(D.events.map(e=>[+e.round,e]));
+const rounds=[...new Set(D.metrics.map(r=>r.round))].sort((a,b)=>a-b);
+const get=(t,me,r)=>D.metrics.find(x=>x.target===t&&x.method===me&&x.round===r);
+const avg=(t,me,k)=>{const a=D.metrics.filter(x=>x.target===t&&x.method===me);return a.reduce((s,x)=>s+x[k],0)/a.length};
+const short=n=>n.replace(" Grand Prix","").replace("United States","USA").replace("Mexico City","Mexico");
+
+function tiles(){
+ document.getElementById("tiles").innerHTML=Object.keys(T).map(t=>{
+  const m=avg(t,"modele","mae"),b=avg(t,"baseline","mae"),d=b-m,first=avg(t,"modele","first_ok"),fb=avg(t,"baseline","first_ok");
+  const what=t==="Q"?"Pole":"Vainqueur";
+  return `<div class="card tile"><h3>${T[t]}</h3><div class="big">${m.toFixed(2)} <span class="small">positions d'écart</span></div>
+  <div class="${Math.abs(d)<0.05?'small':d>0?'up':'down'}">${Math.abs(d)<0.05?'≈ égal à':d>0?'▲ mieux':'▼ moins bien'} que la baseline (${b.toFixed(2)})</div>
+  <div class="small">${what} juste : ${(first*100).toFixed(0)} % (baseline ${(fb*100).toFixed(0)} %)</div></div>`}).join("");
+}
+function seg(id,obj,cur,set){const el=document.getElementById(id);el.innerHTML=Object.entries(obj).map(([k,v])=>`<button data-k="${k}" class="${k===cur?'on':''}">${v.l||v}</button>`).join("");
+ el.onclick=e=>{const k=e.target.dataset.k;if(k){set(k);draw()}}}
+
+function chart(){
+ const W=Math.min(1066,document.getElementById("chart").clientWidth||1000),H=300,L=44,R=12,Tp=12,B=46;
+ const ys=rounds.flatMap(r=>["modele","baseline"].map(me=>get(tgt,me,r)?.[met])).filter(v=>v!=null);
+ let lo=Math.min(...ys),hi=Math.max(...ys);if(met==="top10"){lo=Math.min(lo,5);hi=10}if(met==="top3"){lo=0;hi=3}if(met==="spearman")hi=1;
+ lo=Math.floor(lo*2)/2;hi=Math.ceil(hi*2)/2;
+ const x=i=>L+(i+.5)*(W-L-R)/rounds.length,y=v=>Tp+(hi-v)/(hi-lo)*(H-Tp-B),bw=(W-L-R)/rounds.length;
+ let s=`<svg width="${W}" height="${H}" role="img" aria-label="${M[met].l} par GP">`;
+ rounds.forEach((r,i)=>{if(ev[r].sprint==="True")s+=`<rect x="${x(i)-bw/2}" y="${Tp}" width="${bw}" height="${H-Tp-B}" fill="var(--band)"/>`});
+ for(let k=0;k<=4;k++){const v=lo+(hi-lo)*k/4;s+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end">${M[met].f(v)}</text>`}
+ rounds.forEach((r,i)=>s+=`<text x="${x(i)}" y="${H-B+14}" text-anchor="end" transform="rotate(-40 ${x(i)} ${H-B+14})">${short(ev[r].event)}</text>`);
+ for(const [me,c] of [["baseline","var(--s-base)"],["modele","var(--s-model)"]]){
+  const pts=rounds.map((r,i)=>[x(i),get(tgt,me,r)?.[met]]).filter(p=>p[1]!=null);
+  s+=`<polyline fill="none" stroke="${c}" stroke-width="2" points="${pts.map(p=>p[0]+','+y(p[1])).join(' ')}"/>`;
+  pts.forEach(p=>s+=`<circle cx="${p[0]}" cy="${y(p[1])}" r="4" fill="${c}" stroke="var(--surface-1)" stroke-width="2"/>`);
+ }
+ s+=`<line id="xh" y1="${Tp}" y2="${H-B}" stroke="var(--text-secondary)" stroke-dasharray="3 3" visibility="hidden"/>`;
+ rounds.forEach((r,i)=>s+=`<rect class="hit" data-i="${i}" x="${x(i)-bw/2}" y="${Tp}" width="${bw}" height="${H-Tp-B}" fill="transparent"/>`);
+ s+="</svg>";const el=document.getElementById("chart");el.innerHTML=s;
+ const tip=document.getElementById("tip"),xh=el.querySelector("#xh");
+ el.querySelectorAll(".hit").forEach(h=>{h.onmousemove=e=>{const i=+h.dataset.i,r=rounds[i],a=get(tgt,"modele",r),b=get(tgt,"baseline",r);
+  xh.setAttribute("x1",x(i));xh.setAttribute("x2",x(i));xh.setAttribute("visibility","visible");
+  tip.innerHTML=`<b>R${r} ${ev[r].event}</b>${ev[r].sprint==="True"?' <span class="tag">sprint</span>':''}<br>
+   <span style="color:var(--s-model)">●</span> Modèle : ${a?M[met].f(a[met]):"–"}<br><span style="color:var(--s-base)">●</span> Baseline : ${b?M[met].f(b[met]):"–"}`;
+  tip.style.display="block";tip.style.left=Math.min(e.clientX+14,innerWidth-230)+"px";tip.style.top=(e.clientY+14)+"px"};
+  h.onmouseleave=()=>{tip.style.display="none";xh.setAttribute("visibility","hidden")};
+  h.onclick=()=>{document.getElementById("gpsel").value=rounds[+h.dataset.i];detail()}});
+ document.getElementById("metnote").textContent=(M[met].low?"Plus bas = mieux. ":"Plus haut = mieux. ")+(tgt!=="Q"?"Course : abandons exclus du score. ":"")+"Clique un GP pour voir son détail.";
+}
+function table(){
+ const h=`<tr><th>GP</th><th></th><th>Écart modèle</th><th>Écart baseline</th><th>Corr. modèle</th><th>Corr. baseline</th><th>${tgt==="Q"?"Pole":"Vainqueur"} M/B</th><th>Top 3 M/B</th><th>Top 10 M/B</th>${tgt!=="Q"?"<th>Abandons</th>":""}</tr>`;
+ const rows=rounds.map(r=>{const a=get(tgt,"modele",r),b=get(tgt,"baseline",r);if(!a)return"";const better=a.mae<b.mae;
+  return `<tr><td>R${r} ${short(ev[r].event)}</td><td>${ev[r].sprint==="True"?'<span class="tag">sprint</span>':''}</td>
+  <td class="${better?'up':''}">${a.mae.toFixed(2)}</td><td>${b.mae.toFixed(2)}</td><td>${a.spearman.toFixed(2)}</td><td>${b.spearman.toFixed(2)}</td>
+  <td>${a.first_ok?'✓':'✗'} / ${b.first_ok?'✓':'✗'}</td><td>${a.top3} / ${b.top3}</td><td>${a.top10} / ${b.top10}</td>${tgt!=="Q"?`<td>${a.n_dnf}</td>`:""}</tr>`}).join("");
+ document.getElementById("gptable").innerHTML=h+rows;
+}
+function detail(){
+ const r=+document.getElementById("gpsel").value,e=ev[r],w=D.weights.find(x=>x.round===r);
+ const col={Q:["q_pos","base_q","model_q"],R_fp:["r_pos","base_r_fp","model_r_fp"],R_q:["r_pos","base_r_q","model_r_q"]}[tgt];
+ const p=D.preds.filter(x=>x.round===r).sort((a,b)=>(a[col[2]]??99)-(b[col[2]]??99));
+ document.getElementById("gpinfo").textContent=`${T[tgt]} · FP : ${e.fp_sessions||"aucune"}${e.wet_fp==="True"?" · pluie en FP":""} · poids ${tgt==="Q"?`un tour ${w.wq_one_lap}, long run ${w.wq_long_run}, forme ${w.wq_form}`:(p=>`grille ${w[p+'_grid']}, long run FP ${w[p+'_pace']}, forme positions ${w[p+'_form']}, rythme course passé ${w[p+'_race_pace']} · top ${tgt==="R_q"?w.lock_q:w.lock_fp} verrouillé sur la grille${tgt==="R_q"?"":" prédite"}`)(tgt==="R_q"?"wr":"wf")}${w.calibrated?"":" (par défaut)"}`;
+ const dnf=x=>tgt!=="Q"&&!/^\d+$/.test(String(x.r_class));
+ document.getElementById("drvtable").innerHTML=`<tr><th>Pilote</th><th>Écurie</th><th>Modèle</th><th>Baseline</th><th>Réel</th><th>Écart modèle</th></tr>`+
+  p.map(x=>{const real=x[col[0]],d=real!=null&&!dnf(x)?x[col[2]]-real:null;
+  return `<tr><td>${x.Driver}${x.no_fp?' <span class="tag">sans FP</span>':''}</td><td>${x.Team}</td><td>${x[col[2]]??"–"}</td><td>${x[col[1]]??"–"}</td>
+  <td>${dnf(x)?`<span class="tag">${x.r_class}</span>`:(real??"–")}</td><td>${d==null?"":(d>0?"+":"")+d}</td></tr>`}).join("");
+}
+function draw(){seg("tgt",T,tgt,k=>tgt=k);seg("met",M,met,k=>met=k);chart();table();detail()}
+document.getElementById("gpsel").innerHTML=rounds.map(r=>`<option value="${r}">R${r} ${ev[r].event}</option>`).join("");
+document.getElementById("gpsel").value=rounds[rounds.length-1];document.getElementById("gpsel").onchange=detail;
+document.getElementById("theme").onclick=()=>{const h=document.documentElement,dark=h.dataset.theme?h.dataset.theme==="dark":matchMedia("(prefers-color-scheme:dark)").matches;h.dataset.theme=dark?"light":"dark"};
+function ptable(){
+ const L={dnf:"Abandon",win:"Victoire",podium:"Podium",points:"Points (top 10)"},MD={"-":"–",R_q:"Grille connue",R_fp:"FP seules"};
+ const keys=[["-","dnf"],["R_q","win"],["R_q","podium"],["R_q","points"],["R_fp","win"],["R_fp","podium"],["R_fp","points"]];
+ document.getElementById("ptable").innerHTML=`<tr><th>Probabilité</th><th>Mode</th><th>Brier modèle</th><th>Brier naïf</th><th>Gain</th></tr>`+keys.map(([mo,t])=>{
+  const a=D.pmetrics.filter(x=>x.mode===mo&&x.target===t),m=a.reduce((s,x)=>s+x.modele,0)/a.length,n=a.reduce((s,x)=>s+x.naif,0)/a.length,g=(1-m/n)*100;
+  return `<tr><td>${L[t]}</td><td>${MD[mo]}</td><td>${m.toFixed(3)}</td><td>${n.toFixed(3)}</td><td class="${g>0?'up':'down'}">${g>0?'+':''}${g.toFixed(1)} %</td></tr>`}).join("");
+ const inc=D.sc.filter(x=>x.incident).length,bs=D.sc.reduce((s,x)=>s+(x.p_incident-(x.incident?1:0))**2,0)/D.sc.length;
+ document.getElementById("scnote").textContent=`SC ou drapeau rouge mesuré dans ${inc} courses sur ${D.sc.length} (${Math.round(inc/D.sc.length*100)} %), VSC dans ${D.sc.filter(x=>x.had_vsc).length}. Brier de P(SC ou rouge) = ${bs.toFixed(3)}, contre 0,250 pour pile ou face : sans historique par circuit, la fréquence saison ne prédit pas mieux que le hasard.`;
+}
+const _detail=detail;detail=function(){_detail();if(tgt==="Q")return;const r=+document.getElementById("gpsel").value,pp=D.probas.filter(x=>x.round===r&&x.mode===tgt),by=Object.fromEntries(pp.map(x=>[x.Driver,x])),t=document.getElementById("drvtable"),pc=v=>v==null?"–":Math.round(v*100)+" %";
+ t.querySelectorAll("tr").forEach((tr,i)=>{if(i===0){tr.insertAdjacentHTML("beforeend","<th>P(victoire)</th><th>P(podium)</th><th>P(points)</th><th>P(abandon)</th>");return}
+  const x=by[tr.cells[0].textContent.split(" ")[0]]||{};tr.insertAdjacentHTML("beforeend",`<td>${pc(x.p_win)}</td><td>${pc(x.p_podium)}</td><td>${pc(x.p_points)}</td><td>${pc(x.p_dnf)}</td>`)});
+ const s=D.sc.find(x=>x.round===r);document.getElementById("gpinfo").textContent+=` · P(SC ou rouge) ${pc(s.p_incident)} → réel : ${s.had_sc?"SC":""}${s.had_red?" rouge":""}${s.had_vsc?" VSC":""}${!s.had_sc&&!s.had_red&&!s.had_vsc?"aucun":""}`};
+document.getElementById("gpsel").onchange=detail;
+const yr=D.events[0].year||"";document.getElementById("season").textContent=`Saison ${yr}, ${rounds.length} GP`;document.title=`Prédiction F1 ${yr} : essais libres → qualif et course`;
+const miss=D.events.filter(e=>e.sprint!=="True"&&e.fp_sessions.split("+").length<3).map(e=>`${short(e.event)} (${e.fp_sessions||"aucune FP"})`);
+const g=document.getElementById("gaps");if(miss.length)g.innerHTML=`<b>Séances manquantes.</b> ${miss.join(", ")} : données FP incomplètes dans FastF1.`;else g.remove();
+addEventListener("resize",chart);tiles();ptable();draw();
+</script>
+</body>
+</html>
