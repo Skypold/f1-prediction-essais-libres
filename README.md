@@ -85,4 +85,4 @@ Paul-Émile Ducatel, ingénieur génie industriel. Projet personnel autour de la
 - [Twin Garage](https://github.com/Skypold/f1-twin-garage) · Garage 3D d'un jumeau numérique F1 2026
 - [Ride Height vs Plank Wear](https://github.com/Skypold/f1-ride-height-plank) · Effet de sol, hauteur de caisse et usure du patin
 - [PU Thermal Efficiency](https://github.com/Skypold/f1-pu-thermal-efficiency) · Ce que vaut un point de rendement thermique
-- [Pit Wall Télémétrie](https://github.com/Skypold/pitwall-releases) · Télémétrie simracing AC EVO, F1 25, Forza Horizon 6
+- [Le Muret](https://github.com/Skypold/le-muret-releases) · Télémétrie simracing et stratégie (ex Pit Wall Télémétrie) : AC EVO, F1 25, Forza Horizon 6, F1 Manager 2024
